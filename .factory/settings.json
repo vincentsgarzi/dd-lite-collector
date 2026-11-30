@@ -38,7 +38,7 @@
         "reason": "Repository deletion is never part of a fix.",
         "match": { "prefix": ["gh", "repo", "delete"] },
         "tests": {
-          "match": ["gh repo delete example-org/dd-lite-collector --yes"],
+          "match": ["gh repo delete vincentsgarzi/dd-lite-collector --yes"],
           "noMatch": ["gh repo view"]
         }
       },

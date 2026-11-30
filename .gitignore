@@ -1,0 +1,4 @@
+/bin/
+*.test
+*.out
+.factory/settings.local.json

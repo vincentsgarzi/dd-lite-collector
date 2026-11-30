@@ -1,0 +1,87 @@
+{
+  "permissionRules": {
+    "version": 1,
+    "rules": [
+      {
+        "id": "project/no-force-push",
+        "decision": "block",
+        "reason": "Force pushes rewrite shared history. Push a new commit instead.",
+        "match": { "prefix": ["git", "push", ["--force", "-f", "--force-with-lease"]] },
+        "tests": {
+          "match": ["git push --force", "git push -f origin fix/cve-2023-44487"],
+          "noMatch": ["git push origin fix/cve-2023-44487", "git status"]
+        }
+      },
+      {
+        "id": "project/no-push-default-branch",
+        "decision": "block",
+        "reason": "Never push to the default branch. Push a fix branch and open a pull request.",
+        "match": { "prefix": ["git", "push", ["origin", "upstream"], ["main", "master", "HEAD:main", "HEAD:master"]] },
+        "tests": {
+          "match": ["git push origin main", "git push origin HEAD:main", "git push upstream master"],
+          "noMatch": ["git push origin fix/cve-2023-44487", "git push -u origin droid/jwt-migration"]
+        }
+      },
+      {
+        "id": "project/no-pr-merge",
+        "decision": "block",
+        "reason": "Droid never merges pull requests. A person merges after review and green CI.",
+        "match": { "prefix": ["gh", "pr", "merge"] },
+        "tests": {
+          "match": ["gh pr merge 42 --squash", "gh pr merge --admin"],
+          "noMatch": ["gh pr create --draft", "gh pr view 42"]
+        }
+      },
+      {
+        "id": "project/no-repo-delete",
+        "decision": "block",
+        "reason": "Repository deletion is never part of a fix.",
+        "match": { "prefix": ["gh", "repo", "delete"] },
+        "tests": {
+          "match": ["gh repo delete example-org/dd-lite-collector --yes"],
+          "noMatch": ["gh repo view"]
+        }
+      },
+      {
+        "id": "project/review-git-push",
+        "decision": "ask",
+        "reason": "Review the branch and diff before anything leaves this machine.",
+        "match": { "prefix": ["git", "push"] },
+        "tests": {
+          "match": ["git push -u origin fix/cve-2023-44487"],
+          "noMatch": ["git pull", "git status"]
+        }
+      },
+      {
+        "id": "project/review-git-clean",
+        "decision": "ask",
+        "reason": "This deletes untracked files. Confirm before running it.",
+        "match": { "prefix": ["git", "clean"] },
+        "tests": {
+          "match": ["git clean -fdx"],
+          "noMatch": ["git reset HEAD~1", "git commit -m fix"]
+        }
+      },
+      {
+        "id": "project/review-git-reset-hard",
+        "decision": "ask",
+        "reason": "This discards local work. Confirm before running it.",
+        "match": { "prefix": ["git", "reset", "--hard"] },
+        "tests": {
+          "match": ["git reset --hard origin/main"],
+          "noMatch": ["git reset HEAD~1", "git reset --soft HEAD~1"]
+        }
+      },
+      {
+        "id": "project/review-recursive-delete",
+        "decision": "ask",
+        "reason": "Recursive deletes are hard to undo. Confirm the path first.",
+        "match": { "prefix": ["rm", ["-rf", "-fr", "-r", "-R", "--recursive"]] },
+        "tests": {
+          "match": ["rm -rf vendor", "rm -r build"],
+          "noMatch": ["rm go.sum", "rmdir build"]
+        }
+      }
+    ]
+  }
+}

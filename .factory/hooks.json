@@ -1,0 +1,16 @@
+{
+  "PreToolUse": [
+    {
+      "matcher": "Execute",
+      "commandRegex": "\\b(git|gh)\\b",
+      "hooks": [
+        {
+          "type": "command",
+          "command": "python3 \"$(git rev-parse --show-toplevel)/.factory/hooks/guard_git.py\"",
+          "timeout": 10,
+          "onFailure": "block"
+        }
+      ]
+    }
+  ]
+}

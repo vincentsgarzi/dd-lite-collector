@@ -1,0 +1,14 @@
+# Example collector configuration. The HMAC secret is read from the
+# environment variable named by auth.secret_env, never from this file.
+listen_addr: ":8126"
+upstream_url: "http://127.0.0.1:9999/api/v2/series"
+auth:
+  issuer: dd-lite
+  audience: dd-lite-intake
+  secret_env: DD_LITE_JWT_SECRET
+forwarder:
+  timeout: 10s
+  max_body_bytes: 5242880
+tags:
+  - "env:dev"
+  - "service:dd-lite-collector"

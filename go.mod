@@ -1,9 +1,9 @@
 module github.com/example-org/dd-lite-collector
 
-go 1.19
+go 1.21
 
 require (
-	github.com/dgrijalva/jwt-go v3.2.0+incompatible
+	github.com/golang-jwt/jwt/v5 v5.4.0
 	golang.org/x/net v0.10.0
 	gopkg.in/yaml.v3 v3.0.0-20210107192922-496545a6307b
 )

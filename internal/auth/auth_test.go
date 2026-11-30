@@ -7,7 +7,7 @@ import (
 	"testing"
 	"time"
 
-	jwt "github.com/dgrijalva/jwt-go"
+	jwt "github.com/golang-jwt/jwt/v5"
 )
 
 var testSecret = []byte("0123456789abcdef0123456789abcdef")
@@ -90,6 +90,8 @@ func TestVerifyRejects(t *testing.T) {
 		"hs512":          sign(t, jwt.SigningMethodHS512, testSecret, validClaims()),
 		"alg none":       sign(t, jwt.SigningMethodNone, jwt.UnsafeAllowNoneSignatureType, validClaims()),
 		"garbage":        "not.a.jwt",
+		"array aud without ours": sign(t, jwt.SigningMethodHS256, testSecret,
+			with("aud", []string{"someone-else", "another"})),
 	}
 	for name, tok := range cases {
 		t.Run(name, func(t *testing.T) {
@@ -97,6 +99,16 @@ func TestVerifyRejects(t *testing.T) {
 				t.Fatalf("expected ErrInvalidToken, got %v", err)
 			}
 		})
+	}
+}
+
+// RFC 7519 allows "aud" to be an array. jwt-go v3 could not verify array
+// audiences (CVE-2020-26160); golang-jwt/v5 accepts an array that contains ours.
+func TestVerifyArrayAudience(t *testing.T) {
+	v := newTestVerifier(t)
+	tok := sign(t, jwt.SigningMethodHS256, testSecret, with("aud", []string{"other", "dd-lite-intake"}))
+	if _, err := v.Verify(tok); err != nil {
+		t.Fatalf("expected array audience containing ours to verify, got %v", err)
 	}
 }
 

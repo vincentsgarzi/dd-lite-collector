@@ -8,16 +8,23 @@ Datadog Agent component in a Factory demo. It is not Datadog code.
 - `GET /healthz` returns `{"status":"ok"}`.
 - The server speaks HTTP/1.1 and cleartext HTTP/2 (h2c) on the same port.
 
-## Known vulnerable dependencies (intentional)
+## Remediation status (`demo/after` branch)
 
-The `main` branch is deliberately out of date so it can be remediated live.
+This branch is the rehearsed "after" state. Each fix is its own commit, the way
+each would be its own pull request:
 
-| Module | Version on `main` | Finding | Fix |
-| --- | --- | --- | --- |
-| `github.com/dgrijalva/jwt-go` | `v3.2.0+incompatible` | CVE-2020-26160 / GO-2020-0017. Unmaintained, no fixed version. | Migrate to `github.com/golang-jwt/jwt/v5` (breaking API change). |
-| `golang.org/x/net` | `v0.10.0` | CVE-2023-44487 / GO-2023-2102 (HTTP/2 rapid reset, in CISA KEV), plus later HTTP/2 advisories. Reachable through `http2/h2c`. | Upgrade to a current release. |
-| `gopkg.in/yaml.v3` | `v3.0.0-20210107192922-496545a6307b` | CVE-2022-28948 / GO-2022-0603. Reachable through `config.Parse`. | Upgrade to `v3.0.1`. |
-| Container base | `alpine:3.14`, builder `golang:1.19-alpine3.16` | Alpine 3.14 reached end of life on 2023-05-01; Go 1.19 is unsupported. | Current Alpine and Go images. |
+| Finding on `main` | Fix on this branch |
+| --- | --- |
+| `github.com/dgrijalva/jwt-go v3.2.0+incompatible`, CVE-2020-26160 / GO-2020-0017, no fixed version | Migrated to `github.com/golang-jwt/jwt/v5 v5.4.0` |
+| `golang.org/x/net v0.10.0`, CVE-2023-44487 / GO-2023-2102 (CISA KEV) and later HTTP/2 advisories | `golang.org/x/net v0.63.0` |
+| `gopkg.in/yaml.v3` 2021 pseudo-version, CVE-2022-28948 / GO-2022-0603 | `gopkg.in/yaml.v3 v3.0.1` |
+| `alpine:3.14` runtime (EOL 2023-05-01), `golang:1.19` builder | `alpine:3.24`, `golang:1.27-alpine3.24` |
+
+The `go` directive moved from 1.19 to 1.26.0 because x/net v0.63.0 requires it.
+
+Follow-up, not done here: x/net now marks `http2/h2c` as deprecated in favor of
+`http.Server.Protocols` (Go 1.24+). Replacing it changes server wiring, so it
+belongs in its own pull request.
 
 ## Build and test
 

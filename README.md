@@ -14,7 +14,6 @@ The `main` branch is deliberately out of date so it can be remediated live.
 
 | Module | Version on `main` | Finding | Fix |
 | --- | --- | --- | --- |
-| `github.com/dgrijalva/jwt-go` | `v3.2.0+incompatible` | CVE-2020-26160 / GO-2020-0017. Unmaintained, no fixed version. | Migrate to `github.com/golang-jwt/jwt/v5` (breaking API change). |
 | `golang.org/x/net` | `v0.10.0` | CVE-2023-44487 / GO-2023-2102 (HTTP/2 rapid reset, in CISA KEV), plus later HTTP/2 advisories. Reachable through `http2/h2c`. | Upgrade to a current release. |
 | `gopkg.in/yaml.v3` | `v3.0.0-20210107192922-496545a6307b` | CVE-2022-28948 / GO-2022-0603. Reachable through `config.Parse`. | Upgrade to `v3.0.1`. |
 | Container base | `alpine:3.14`, builder `golang:1.19-alpine3.16` | Alpine 3.14 reached end of life on 2023-05-01; Go 1.19 is unsupported. | Current Alpine and Go images. |

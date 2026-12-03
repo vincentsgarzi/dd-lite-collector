@@ -10,7 +10,7 @@ import (
 	"strings"
 	"time"
 
-	jwt "github.com/dgrijalva/jwt-go"
+	"github.com/golang-jwt/jwt/v5"
 )
 
 var (
@@ -71,6 +71,10 @@ func (v *Verifier) Issue(apiKeyID, orgID string, ttl time.Duration) (string, err
 // Verify parses raw, checks its signature, time claims, issuer, and audience,
 // and returns its claims. Tokens are decoded as map claims so that agents can
 // send vendor-specific claims without a schema change here.
+//
+// Only HS256 is accepted. iss, aud, and exp are required; aud may be a string
+// or an array of strings that contains the configured audience. nbf and iat
+// are checked when present.
 func (v *Verifier) Verify(raw string) (*Claims, error) {
 	mc := jwt.MapClaims{}
 	token, err := jwt.ParseWithClaims(raw, mc, func(t *jwt.Token) (interface{}, error) {
@@ -78,29 +82,29 @@ func (v *Verifier) Verify(raw string) (*Claims, error) {
 			return nil, fmt.Errorf("unexpected signing method %v", t.Header["alg"])
 		}
 		return v.secret, nil
-	})
+	},
+		jwt.WithValidMethods([]string{jwt.SigningMethodHS256.Alg()}),
+		jwt.WithIssuer(v.issuer),
+		jwt.WithAudience(v.audience),
+		jwt.WithExpirationRequired(),
+		jwt.WithIssuedAt(),
+	)
 	if err != nil {
 		return nil, fmt.Errorf("%w: %v", ErrInvalidToken, err)
 	}
 	if !token.Valid {
 		return nil, ErrInvalidToken
 	}
-	exp, ok := mc["exp"].(float64)
-	if !ok {
+	exp, err := mc.GetExpirationTime()
+	if err != nil || exp == nil {
 		return nil, fmt.Errorf("%w: missing exp", ErrInvalidToken)
-	}
-	if !mc.VerifyIssuer(v.issuer, true) {
-		return nil, fmt.Errorf("%w: unexpected issuer", ErrInvalidToken)
-	}
-	if !mc.VerifyAudience(v.audience, true) {
-		return nil, fmt.Errorf("%w: unexpected audience", ErrInvalidToken)
 	}
 	c := &Claims{
 		APIKeyID:  stringClaim(mc, "api_key_id"),
 		OrgID:     stringClaim(mc, "org_id"),
 		Subject:   stringClaim(mc, "sub"),
 		Issuer:    stringClaim(mc, "iss"),
-		ExpiresAt: time.Unix(int64(exp), 0),
+		ExpiresAt: exp.Time,
 	}
 	if c.APIKeyID == "" {
 		return nil, fmt.Errorf("%w: missing api_key_id", ErrInvalidToken)

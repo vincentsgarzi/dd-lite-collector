@@ -7,7 +7,7 @@ import (
 	"testing"
 	"time"
 
-	jwt "github.com/dgrijalva/jwt-go"
+	"github.com/golang-jwt/jwt/v5"
 )
 
 var testSecret = []byte("0123456789abcdef0123456789abcdef")
@@ -90,6 +90,24 @@ func TestVerifyRejects(t *testing.T) {
 		"hs512":          sign(t, jwt.SigningMethodHS512, testSecret, validClaims()),
 		"alg none":       sign(t, jwt.SigningMethodNone, jwt.UnsafeAllowNoneSignatureType, validClaims()),
 		"garbage":        "not.a.jwt",
+
+		"array audience without match":    sign(t, jwt.SigningMethodHS256, testSecret, with("aud", []string{"someone-else", "another"})),
+		"array audience with prefix only": sign(t, jwt.SigningMethodHS256, testSecret, with("aud", []string{"dd-lite-intake-evil", "dd-lite"})),
+		"empty array audience":            sign(t, jwt.SigningMethodHS256, testSecret, with("aud", []string{})),
+		"array of empty audiences":        sign(t, jwt.SigningMethodHS256, testSecret, with("aud", []string{"", ""})),
+		"empty string audience":           sign(t, jwt.SigningMethodHS256, testSecret, with("aud", "")),
+		"numeric audience":                sign(t, jwt.SigningMethodHS256, testSecret, with("aud", 42)),
+		"array audience with non-string":  sign(t, jwt.SigningMethodHS256, testSecret, with("aud", []interface{}{"dd-lite-intake", 42})),
+		"no issuer":                       sign(t, jwt.SigningMethodHS256, testSecret, with("iss", nil)),
+		"numeric issuer":                  sign(t, jwt.SigningMethodHS256, testSecret, with("iss", 42)),
+		"zero exp":                        sign(t, jwt.SigningMethodHS256, testSecret, with("exp", 0)),
+		"string exp":                      sign(t, jwt.SigningMethodHS256, testSecret, with("exp", "9999999999")),
+		"exp at current second":           sign(t, jwt.SigningMethodHS256, testSecret, with("exp", time.Now().Unix())),
+		"iat in future":                   sign(t, jwt.SigningMethodHS256, testSecret, with("iat", time.Now().Add(hour).Unix())),
+		"string iat":                      sign(t, jwt.SigningMethodHS256, testSecret, with("iat", "yesterday")),
+		"string nbf":                      sign(t, jwt.SigningMethodHS256, testSecret, with("nbf", "yesterday")),
+		"numeric api key id":              sign(t, jwt.SigningMethodHS256, testSecret, with("api_key_id", 123)),
+		"empty api key id":                sign(t, jwt.SigningMethodHS256, testSecret, with("api_key_id", "")),
 	}
 	for name, tok := range cases {
 		t.Run(name, func(t *testing.T) {
@@ -100,9 +118,43 @@ func TestVerifyRejects(t *testing.T) {
 	}
 }
 
+func TestVerifyAccepts(t *testing.T) {
+	v := newTestVerifier(t)
+	exp := time.Now().Add(time.Hour).Unix()
+	withExp := func(c jwt.MapClaims) jwt.MapClaims {
+		c["exp"] = exp
+		return c
+	}
+	cases := map[string]jwt.MapClaims{
+		"string audience":                withExp(validClaims()),
+		"single-element array audience":  withExp(with("aud", []string{"dd-lite-intake"})),
+		"array audience with match last": withExp(with("aud", []string{"other-service", "dd-lite-intake"})),
+		"array audience with empty item": withExp(with("aud", []string{"", "dd-lite-intake"})),
+		"no iat":                         withExp(with("iat", nil)),
+		"nbf in past":                    withExp(with("nbf", time.Now().Add(-time.Minute).Unix())),
+		"extra vendor claim":             withExp(with("vendor.example/region", "us1")),
+	}
+	for name, claims := range cases {
+		t.Run(name, func(t *testing.T) {
+			c, err := v.Verify(sign(t, jwt.SigningMethodHS256, testSecret, claims))
+			if err != nil {
+				t.Fatalf("Verify: %v", err)
+			}
+			if c.APIKeyID != "key-123" || c.Issuer != "dd-lite" {
+				t.Fatalf("unexpected claims: %+v", c)
+			}
+			if c.ExpiresAt.Unix() != exp {
+				t.Fatalf("ExpiresAt = %d, want %d", c.ExpiresAt.Unix(), exp)
+			}
+		})
+	}
+}
+
 func TestMiddleware(t *testing.T) {
 	v := newTestVerifier(t)
 	tok, _ := v.Issue("key-123", "", time.Minute)
+	arrayAudTok := sign(t, jwt.SigningMethodHS256, testSecret, with("aud", []string{"other-service", "dd-lite-intake"}))
+	wrongArrayAudTok := sign(t, jwt.SigningMethodHS256, testSecret, with("aud", []string{"other-service"}))
 	h := v.Middleware(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		c, ok := ClaimsFromContext(r.Context())
 		if !ok || c.APIKeyID != "key-123" {
@@ -121,6 +173,8 @@ func TestMiddleware(t *testing.T) {
 		{"missing", "", http.StatusUnauthorized},
 		{"basic", "Basic Zm9vOmJhcg==", http.StatusUnauthorized},
 		{"bad token", "Bearer nope", http.StatusUnauthorized},
+		{"array audience", "Bearer " + arrayAudTok, http.StatusNoContent},
+		{"array audience without match", "Bearer " + wrongArrayAudTok, http.StatusUnauthorized},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			req := httptest.NewRequest(http.MethodPost, "/api/v2/series", nil)
